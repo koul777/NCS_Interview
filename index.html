@@ -1,0 +1,227 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>면접 질문 생성기</title>
+  <style>
+    :root { --bg:#f3f6fb; --ink:#132238; --muted:#5f6f83; --line:#dbe3ee; --primary:#0b69ff; --card:#fff; --good:#1f9d55; --warn:#ca8a04; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 10% 0%, #e7f0ff, var(--bg) 30%); color:var(--ink); font-family:"Segoe UI","Noto Sans KR",sans-serif; }
+    .wrap { max-width:1180px; margin:18px auto; padding:0 14px; }
+    .hero { background:linear-gradient(120deg,#0b2a5b,#0b69ff); color:#fff; border-radius:14px; padding:18px; }
+    .hero h1 { margin:0 0 6px; font-size:24px; }
+    .hero p { margin:0; opacity:.92; font-size:13px; }
+    .grid { margin-top:12px; display:grid; grid-template-columns:360px 1fr; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .title { margin:0 0 10px; font-size:16px; font-weight:800; }
+    label { display:block; margin:10px 0 4px; font-size:13px; font-weight:700; }
+    input, textarea, button { width:100%; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+    input, textarea { padding:10px; }
+    textarea { min-height:130px; resize:vertical; }
+    button { margin-top:12px; border:0; background:var(--primary); color:#fff; font-weight:800; padding:11px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .meta { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+    .pill { border:1px solid var(--line); border-radius:999px; padding:5px 10px; font-size:12px; background:#f8fbff; }
+    .pill.good { border-color:#bce7cd; color:var(--good); background:#f0fcf5; }
+    .pill.warn { border-color:#f6dea3; color:var(--warn); background:#fff9ea; }
+    .section { border-top:1px dashed var(--line); padding-top:10px; margin-top:10px; }
+    .section h3 { margin:0 0 8px; font-size:14px; }
+    ul { margin:0; padding-left:18px; }
+    li { margin:4px 0; }
+    .comp { border:1px solid #e8eef7; border-radius:10px; padding:10px; margin-bottom:10px; background:#fbfdff; }
+    .comp-head { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+    .tag { font-size:11px; border:1px solid #cfe0fb; background:#eef5ff; color:#315f9c; border-radius:999px; padding:2px 8px; }
+    .qitem { border-top:1px solid #edf2f9; padding-top:8px; margin-top:8px; }
+    .q { font-weight:700; font-size:14px; }
+    .sub { color:var(--muted); font-size:12px; margin-top:3px; }
+    .ncs-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .ncs-table th,.ncs-table td { border-bottom:1px solid #eef3fa; text-align:left; padding:8px 6px; }
+    .ncs-table th { color:var(--muted); font-weight:700; }
+    .empty { color:var(--muted); font-size:13px; }
+    details summary { cursor:pointer; color:var(--muted); font-size:13px; }
+    pre { background:#0f1722; color:#d6e4f6; border-radius:8px; padding:10px; max-height:300px; overflow:auto; white-space:pre-wrap; }
+    @media (max-width:980px){ .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>면접전형 구조화 질문 생성기</h1>
+      <p>공고문(선택) + 직무기술서(필수) 업로드 후, 역량별 질문·꼬리질문을 여러 개 생성합니다.</p>
+      <p>개인 특성을 입력하면 맞춤형 질문, 비워두면 NCS/JD 기준 질문만 생성합니다.</p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2 class="title">1) 입력</h2>
+        <label for="noticeFile">공고문 파일 (선택, PDF/TXT)</label>
+        <input id="noticeFile" type="file" accept=".pdf,.txt" />
+
+        <label for="jdFile">직무기술서 파일 (필수, PDF/TXT)</label>
+        <input id="jdFile" type="file" accept=".pdf,.txt" />
+
+        <label for="strengths">개인 특성/경험 (선택)</label>
+        <textarea id="strengths" placeholder="예: 데이터 분석 강점, 부서 협업 경험, 프로젝트 리딩 경험"></textarea>
+
+        <button id="btnRun">면접 질문 생성</button>
+        <button id="btnDiag" style="background:#334155;">NCS 연결 진단</button>
+      </section>
+
+      <section class="card">
+        <h2 class="title">2) 생성 결과</h2>
+        <div id="errorBox" class="pill warn" style="display:none; margin-bottom:8px;"></div>
+        <div id="meta" class="meta"></div>
+
+        <div class="section">
+          <h3>역량별 면접 질문 세트</h3>
+          <div id="compSets"></div>
+          <div id="compEmpty" class="empty">아직 결과가 없습니다.</div>
+        </div>
+
+        <div class="section">
+          <h3>답변 준비 메모</h3>
+          <ul id="notes"></ul>
+          <div id="notesEmpty" class="empty">아직 결과가 없습니다.</div>
+        </div>
+
+        <div class="section">
+          <h3>NCS 매핑 결과</h3>
+          <table class="ncs-table" id="ncsTable" style="display:none;">
+            <thead><tr><th>코드</th><th>능력단위</th><th>레벨</th><th>점수</th></tr></thead>
+            <tbody id="ncsBody"></tbody>
+          </table>
+          <div id="ncsEmpty" class="empty">아직 결과가 없습니다.</div>
+        </div>
+
+        <details>
+          <summary>원본 JSON 보기</summary>
+          <pre id="raw"></pre>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('btnRun');
+    const btnDiag = document.getElementById('btnDiag');
+    const raw = document.getElementById('raw');
+    const errorBox = document.getElementById('errorBox');
+
+    function setList(id, emptyId, arr) {
+      const ul = document.getElementById(id); const empty = document.getElementById(emptyId);
+      ul.innerHTML = '';
+      if (!arr || !arr.length) { empty.style.display='block'; return; }
+      empty.style.display='none';
+      for (const x of arr) { const li=document.createElement('li'); li.textContent=String(x); ul.appendChild(li); }
+    }
+
+    function renderMeta(data) {
+      const meta = document.getElementById('meta'); meta.innerHTML = '';
+      const p1 = document.createElement('div'); p1.className='pill'; p1.textContent=`직무기술서: ${data.filename || '-'}`; meta.appendChild(p1);
+      if (data.notice_filename) { const pN=document.createElement('div'); pN.className='pill'; pN.textContent=`공고문: ${data.notice_filename}`; meta.appendChild(pN); }
+      const isNcsOk = ['api', 'api-keyword', 'api-ai', 'api-subcategory-ai', 'api-soclass'].includes(data.ncs_source);
+      const p2 = document.createElement('div'); p2.className=(isNcsOk?'pill good':'pill warn'); p2.textContent=`NCS 소스: ${data.ncs_source || '-'}`; meta.appendChild(p2);
+      const p3 = document.createElement('div'); p3.className=(data.profile_used?'pill good':'pill'); p3.textContent=(data.profile_used?'개인특성 반영 모드':'NCS/JD 기준 모드'); meta.appendChild(p3);
+      const ctx = data.ncs_context || {};
+      const seedCnt = Array.isArray(ctx.seed_subcategories) ? ctx.seed_subcategories.length : 0;
+      const siblingCnt = Array.isArray(ctx.same_subcategory_units) ? ctx.same_subcategory_units.length : 0;
+      const pCtx = document.createElement('div'); pCtx.className='pill'; pCtx.textContent=`세분류 ${seedCnt}개 / 동일분야 후보 ${siblingCnt}개`; meta.appendChild(pCtx);
+      if (data.ncs_error) { const p4=document.createElement('div'); p4.className='pill warn'; p4.textContent=`알림: ${data.ncs_error}`; meta.appendChild(p4); }
+    }
+
+    function renderCompSets(sets) {
+      const root = document.getElementById('compSets'); const empty = document.getElementById('compEmpty');
+      root.innerHTML = '';
+      if (!sets || !sets.length) { empty.style.display='block'; return; }
+      empty.style.display='none';
+      for (const s of sets) {
+        const box = document.createElement('div'); box.className='comp';
+        const code = s.ncsClCd ? `<span class="tag">${s.ncsClCd}</span>` : '';
+        box.innerHTML = `<div class="comp-head"><strong>${s.competency || '역량'}</strong>${code}</div>`;
+        const qList = Array.isArray(s.questions) ? s.questions : [];
+        for (const q of qList) {
+          const row = document.createElement('div'); row.className='qitem';
+          row.innerHTML = `<div class="q">Q. ${q.question || '-'}</div><div class="sub">꼬리질문: ${q.follow_up || '-'}</div><div class="sub">평가포인트: ${(q.evaluation_points||[]).join(', ') || '-'}</div>`;
+          box.appendChild(row);
+        }
+        root.appendChild(box);
+      }
+    }
+
+    function renderNcs(matches) {
+      const table=document.getElementById('ncsTable'); const body=document.getElementById('ncsBody'); const empty=document.getElementById('ncsEmpty');
+      body.innerHTML='';
+      if (!matches || !matches.length) { table.style.display='none'; empty.style.display='block'; return; }
+      empty.style.display='none'; table.style.display='table';
+      for (const m of matches) {
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${m.ncsClCd||'-'}</td><td>${m.compeUnitName||'-'}</td><td>${m.compeUnitLevel||'-'}</td><td>${m.score ?? '-'}</td>`;
+        body.appendChild(tr);
+      }
+    }
+
+    function render(data) {
+      errorBox.style.display = 'none';
+      errorBox.textContent = '';
+      const s = data.strategy || {};
+      renderMeta(data);
+      renderCompSets(s.interview_by_competency || []);
+      setList('notes', 'notesEmpty', s.preparation_notes || []);
+      renderNcs(data.ncs_matches || s.ncs_candidates_raw || []);
+      raw.textContent = JSON.stringify(data, null, 2);
+    }
+
+    btn.onclick = async () => {
+      try {
+        const noticeFile=document.getElementById('noticeFile').files[0];
+        const jdFile=document.getElementById('jdFile').files[0];
+        if (!jdFile) throw new Error('직무기술서 파일을 선택해 주세요.');
+        btn.disabled=true; btn.textContent='생성 중...';
+
+        const fd = new FormData();
+        if (noticeFile) fd.append('notice_file', noticeFile);
+        fd.append('jd_file', jdFile);
+        fd.append('strengths', document.getElementById('strengths').value.trim());
+
+        const res = await fetch('/api/jd/strategy/upload', { method:'POST', body:fd });
+        const text = await res.text();
+        let data; try { data = JSON.parse(text); } catch { throw new Error(text); }
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+        render(data);
+      } catch (e) {
+        const msg = String(e.message || e);
+        errorBox.style.display = 'block';
+        errorBox.textContent = `오류: ${msg}`;
+        raw.textContent = `오류: ${msg}`;
+      } finally {
+        btn.disabled=false; btn.textContent='면접 질문 생성';
+      }
+    };
+
+    btnDiag.onclick = async () => {
+      try {
+        btnDiag.disabled = true;
+        btnDiag.textContent = '진단 중...';
+        const res = await fetch('/api/ncs/diagnose?sample_job_cd=02020101');
+        const text = await res.text();
+        let data; try { data = JSON.parse(text); } catch { throw new Error(text); }
+        if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+        errorBox.style.display = data.ok ? 'none' : 'block';
+        errorBox.textContent = data.ok ? '' : `NCS 진단 실패: ${data.message}`;
+        raw.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        const msg = String(e.message || e);
+        errorBox.style.display = 'block';
+        errorBox.textContent = `진단 오류: ${msg}`;
+        raw.textContent = `진단 오류: ${msg}`;
+      } finally {
+        btnDiag.disabled = false;
+        btnDiag.textContent = 'NCS 연결 진단';
+      }
+    };
+
+    fetch('/health').then(r=>r.json()).then(h=>{ raw.textContent = JSON.stringify({status:'ready', health:h}, null, 2); }).catch(e=>{ raw.textContent = String(e); });
+  </script>
+</body>
+</html>
